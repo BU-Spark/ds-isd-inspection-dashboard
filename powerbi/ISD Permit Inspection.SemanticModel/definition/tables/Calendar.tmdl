@@ -1,0 +1,66 @@
+/// Every day from the first call date to today, with City holidays and business days.
+table Calendar
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Date]
+
+	column Year
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Year]
+
+	column Month
+		dataType: string
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Month]
+
+	column 'Week start'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Week start]
+
+	column Weekday
+		dataType: string
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Weekday]
+
+	column 'Is holiday'
+		dataType: boolean
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Is holiday]
+
+	column 'Is business day'
+		dataType: boolean
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Is business day]
+
+	partition Calendar = calculated
+		mode: import
+		source =
+				VAR FirstDay = COALESCE ( MIN ( Requests[call_date] ), DATE ( 2024, 1, 1 ) )
+				VAR LastDay = MAX ( COALESCE ( MAX ( Requests[as_of] ), TODAY () ), TODAY () )
+				RETURN
+				    ADDCOLUMNS (
+				        CALENDAR ( FirstDay, LastDay ),
+				        "Year", YEAR ( [Date] ),
+				        "Month", FORMAT ( [Date], "yyyy-MM" ),
+				        "Week start", [Date] - WEEKDAY ( [Date], 3 ),
+				        "Weekday", FORMAT ( [Date], "ddd" ),
+				        "Is holiday", NOT ISBLANK ( LOOKUPVALUE ( Holidays[date], Holidays[date], [Date] ) ),
+				        "Is business day", WEEKDAY ( [Date], 2 ) <= 5
+				            && ISBLANK ( LOOKUPVALUE ( Holidays[date], Holidays[date], [Date] ) )
+				    )

@@ -1,0 +1,13 @@
+// New column on Requests (Table tools > New column), one per block
+
+// Inspector, with blanks shown as (no inspector assigned).
+Inspector name =
+IF ( LEN ( Requests[inspector] ) = 0, "(no inspector assigned)", Requests[inspector] )
+
+// status in words.
+Status label =
+SWITCH ( Requests[status], "on_time", "On time", "on_time_contacted", "On time (contacted)", "late", "Late", "open_overdue", "Open & overdue", "open_not_due", "Open, not due", "unknown_close", "Unknown (report gap)", "invalid", "Invalid", "hist_on_time", "History: on time", "hist_late", "History: late", "hist_unknown", "History: no flag", Requests[status] )
+
+// Why the red font and the rule disagree, in words.
+Mismatch reason label =
+SWITCH ( Requests[mismatch_reason], "calendar_adjustment", "Weekend or holiday", "excused_by_note", "Contact note by due date", "other_red_not_late", "Red, closed on time", "missed_by_source", "Late, never red", BLANK () )

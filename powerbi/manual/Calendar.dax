@@ -1,0 +1,15 @@
+// New table (Modeling > New table)
+Calendar =
+VAR FirstDay = COALESCE ( MIN ( Requests[call_date] ), DATE ( 2024, 1, 1 ) )
+VAR LastDay = MAX ( COALESCE ( MAX ( Requests[as_of] ), TODAY () ), TODAY () )
+RETURN
+    ADDCOLUMNS (
+        CALENDAR ( FirstDay, LastDay ),
+        "Year", YEAR ( [Date] ),
+        "Month", FORMAT ( [Date], "yyyy-MM" ),
+        "Week start", [Date] - WEEKDAY ( [Date], 3 ),
+        "Weekday", FORMAT ( [Date], "ddd" ),
+        "Is holiday", NOT ISBLANK ( LOOKUPVALUE ( Holidays[date], Holidays[date], [Date] ) ),
+        "Is business day", WEEKDAY ( [Date], 2 ) <= 5
+            && ISBLANK ( LOOKUPVALUE ( Holidays[date], Holidays[date], [Date] ) )
+    )

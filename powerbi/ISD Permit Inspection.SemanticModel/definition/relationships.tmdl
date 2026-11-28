@@ -1,0 +1,3 @@
+relationship Requests_call_date_Calendar
+	fromColumn: Requests.call_date
+	toColumn: Calendar.Date

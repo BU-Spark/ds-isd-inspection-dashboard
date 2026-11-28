@@ -1,0 +1,52 @@
+# ISD permit inspection pipeline - EXAMPLE deployment file (copy it, or run: python -m isd_pipeline.cli init)
+# Values here override isd_pipeline/config/settings.yaml and email_rules.yaml.
+# No secrets in this file: logins, keys and webhook URLs go in secrets/ or environment variables.
+# Use it with:  ISD_DEPLOYMENT=<name>  or  --deployment <name>.  Check it with:  cli doctor --deployment <name>
+# Every other deployments/*.yaml is gitignored.
+
+mode: live                         # live | mock
+
+mailbox:
+  provider: gmail                  # gmail | outlook
+
+email_rules:
+  sender:
+    display_name: "Microsoft Power BI"
+    address: null                  # REQUIRED: copy the exact From: address ("Show original"). Don't guess.
+  label: null                      # Gmail label to search, e.g. ISD-Reports (null = whole mailbox)
+  # subjects:                      # only if the subject lines differ from config/email_rules.yaml
+  #   "Permit Inspection Request - Building Summary": Building
+  #   "Permit Inspection Request - Electric Summary": Electric
+  #   "Permit Inspection Request - Plumbing/Gas Summary": Plumbing/Gas
+
+# Only for mailbox.provider: outlook (Microsoft Graph, read-only Mail.Read)
+# outlook:
+#   client_id: "00000000-0000-0000-0000-000000000000"   # Entra app registration (not a secret)
+#   tenant: consumers              # consumers = personal Outlook.com; or the City tenant ID
+#   auth: delegated                # delegated (sign in once) | app (unattended; secret in ISD_OUTLOOK_CLIENT_SECRET)
+#   mailbox: null                  # app auth: the shared mailbox address
+#   mail_folder: null              # optional folder name to search
+
+storage:
+  root_folder_name: "Permit Inspection Automation"
+  parent_folder_id: null           # optional: create the folder inside this Drive folder (see PRODUCTION_SETUP)
+  root_folder_id: null             # optional: pin an existing app-created folder by ID
+
+google:
+  auth: oauth_user                 # oauth_user (python -m isd_pipeline.auth) | service_account
+  # service_account_file: secrets/service_account.json
+  # delegated_user: <the mailbox address the service account reads>
+
+sheets:
+  enabled: true                    # publish one Google Sheet for Power BI, updated in place
+  title: "ISD Permit Inspection - Power BI"
+
+alerts:
+  kind: none                       # none | teams | google_chat | slack | generic
+  webhook_env: ISD_ALERT_WEBHOOK   # the webhook URL is a secret: env var or secrets/alert_webhook.txt
+  row_drop_pct: 50                 # alert if a division's rows drop by more than this vs its last report
+  expect_reports_on_holidays: true # false = a holiday with no reports is not alerted
+  on_success: false                # also post a short note after successful runs
+
+schedule:
+  run_time: "07:45"                # America/New_York
