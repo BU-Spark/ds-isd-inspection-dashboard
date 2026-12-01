@@ -1,6 +1,6 @@
 """One-time OAuth for live mode, and credential loading for the live adapters.
 
-    python -m isd_pipeline.auth              # opens a browser; sign in with the BU account
+    python -m isd_pipeline.auth              # opens a browser; sign in with the account that receives the report emails
     python -m isd_pipeline.auth --no-browser # prints the URL instead (e.g. over SSH)
 
 Scopes (nothing broader is ever requested):
@@ -131,7 +131,7 @@ def run_oauth_flow(settings: Settings | None = None, open_browser: bool = True):
     from google_auth_oauthlib.flow import InstalledAppFlow
     flow = InstalledAppFlow.from_client_secrets_file(str(settings.credentials_file), SCOPES)
     creds = flow.run_local_server(port=0, open_browser=open_browser, prompt="consent", access_type="offline",
-                                  authorization_prompt_message="Open this URL and sign in with the BU account:\n{url}\n")
+                                  authorization_prompt_message="Open this URL and sign in with the account that receives the report emails:\n{url}\n")
     _save(creds, settings.token_file)
     return creds
 
