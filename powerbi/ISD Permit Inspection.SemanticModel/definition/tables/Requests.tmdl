@@ -1,0 +1,370 @@
+/// One row per inspection request, as classified by the pipeline (no contact details or notes).
+table Requests
+
+	/// All requests, any status.
+	measure 'Request count' = COUNTROWS ( Requests )
+		formatString: #,0
+
+	/// Requests with a verdict: on_time, on_time_contacted, late, open_overdue.
+	measure Judged = CALCULATE ( COUNTROWS ( Requests ), Requests[is_judged] = TRUE () )
+		formatString: #,0
+
+	/// On time, including on time (contacted).
+	measure 'On time' = CALCULATE ( COUNTROWS ( Requests ), Requests[status] IN { "on_time", "on_time_contacted" } )
+		formatString: #,0
+
+	/// On time / judged. Grey it out when Low n = 1.
+	measure 'On-time %' = DIVIDE ( [On time] + 0, [Judged] )
+		formatString: 0.0%
+
+	/// 1 when fewer than 10 requests are judged: don't rank on these.
+	measure 'Low n' = IF ( [Judged] < 10, 1, 0 )
+		formatString: 0
+
+	/// Late, closed or still open.
+	measure Late = CALCULATE ( COUNTROWS ( Requests ), Requests[status] IN { "late", "open_overdue" } )
+		formatString: #,0
+
+	/// Still open on the latest report and past the due date.
+	measure 'Open-overdue backlog' = CALCULATE ( COUNTROWS ( Requests ), Requests[status] = "open_overdue" )
+		formatString: #,0
+
+	/// Typical lateness of the open-overdue backlog.
+	measure 'Median business days late (backlog)' = CALCULATE ( MEDIAN ( Requests[business_days_late] ), Requests[status] = "open_overdue" )
+		formatString: 0.0
+
+	/// Open and not yet due: not judged.
+	measure 'Open, not due' = CALCULATE ( COUNTROWS ( Requests ), Requests[status] = "open_not_due" )
+		formatString: #,0
+
+	/// Closed during missing reports past the due date: not judged.
+	measure 'Unknown (report gap)' = CALCULATE ( COUNTROWS ( Requests ), Requests[status] = "unknown_close" ) + 0
+		formatString: #,0
+
+	/// Red font in Power BI's report disagrees with the late rule.
+	measure 'Font mismatches' = CALCULATE ( COUNTROWS ( Requests ), Requests[font_mismatch] = TRUE () )
+		formatString: #,0
+
+	/// Requests the pipeline would not match automatically.
+	measure 'Review queue' = CALCULATE ( COUNTROWS ( Requests ), Requests[review_flag] = TRUE () ) + 0
+		formatString: #,0
+
+	/// Latest report date in the data.
+	measure 'Data as of' = MAX ( Requests[as_of] )
+		formatString: yyyy-mm-dd
+
+	/// Requests judged by the pipeline's late rule (the daily emailed reports).
+	measure 'Requests from email reports' = CALCULATE ( COUNTROWS ( Requests ), Requests[record_source] = "email_reports" )
+		formatString: #,0
+
+	/// Requests from the City's history sheets (before the emailed reports start).
+	measure 'History requests' = CALCULATE ( COUNTROWS ( Requests ), Requests[record_source] = "history_sheet" )
+		formatString: #,0
+
+	/// History requests with an ISD late flag (blank flags are excluded).
+	measure 'History judged' = CALCULATE ( COUNTROWS ( Requests ), Requests[status] IN { "hist_on_time", "hist_late" } )
+		formatString: #,0
+
+	/// History requests ISD did not mark late.
+	measure 'History on time' = CALCULATE ( COUNTROWS ( Requests ), Requests[status] = "hist_on_time" )
+		formatString: #,0
+
+	/// ISD's own red-font verdict on the history period. Not the same method as On-time %: show them as separate series, never add them together.
+	measure 'History on-time %' = DIVIDE ( [History on time] + 0, [History judged] )
+		formatString: 0.0%
+
+	/// On-time %, blank when fewer than 10 requests are judged. Use it to rank inspectors.
+	measure 'On-time % (10+ judged)' = IF ( [Judged] >= 10, [On-time %] )
+		formatString: 0.0%
+
+	/// Shows Low n when fewer than 10 requests are judged.
+	measure Sample = IF ( [Judged] > 0 && [Judged] < 10, "Low n" )
+
+	/// Typical lateness of requests closed late.
+	measure 'Median business days late (late)' = CALCULATE ( MEDIAN ( Requests[business_days_late] ), Requests[status] = "late" )
+		formatString: 0.0
+
+	/// Judged requests never shown in red font / judged: what the red font alone would say.
+	measure 'Red-font on-time %' = DIVIDE ( CALCULATE ( COUNTROWS ( Requests ), Requests[is_judged] = TRUE (), Requests[ever_red] = FALSE () ) + 0, [Judged] )
+		formatString: 0.0%
+
+	/// How many percentage points the business-day rule moves the on-time rate.
+	measure 'Rule vs red font (pts)' = ( [On-time %] - [Red-font on-time %] ) * 100
+		formatString: +0.0;-0.0;0.0
+
+	/// Emailed-report requests with at least one data-quality flag.
+	measure 'Data-quality flags' = CALCULATE ( COUNTROWS ( Requests ), LEN ( Requests[dq_flags] ) > 0, Requests[record_source] = "email_reports" )
+		formatString: #,0
+
+	/// Latest emailed report date, as text (for the Data as of card).
+	measure 'Data as of label' = FORMAT ( CALCULATE ( MAX ( Requests[as_of] ), Requests[record_source] = "email_reports" ), "mmm d, yyyy" )
+
+	/// Inspector, with blanks shown as (no inspector assigned).
+	column 'Inspector name' = IF ( LEN ( Requests[inspector] ) = 0, "(no inspector assigned)", Requests[inspector] )
+		dataType: string
+		summarizeBy: none
+
+	/// status in words.
+	column 'Status label' = SWITCH ( Requests[status], "on_time", "On time", "on_time_contacted", "On time (contacted)", "late", "Late", "open_overdue", "Open & overdue", "open_not_due", "Open, not due", "unknown_close", "Unknown (report gap)", "invalid", "Invalid", "hist_on_time", "History: on time", "hist_late", "History: late", "hist_unknown", "History: no flag", Requests[status] )
+		dataType: string
+		summarizeBy: none
+
+	/// Why the red font and the rule disagree, in words.
+	column 'Mismatch reason label' = SWITCH ( Requests[mismatch_reason], "calendar_adjustment", "Weekend or holiday", "excused_by_note", "Contact note by due date", "other_red_not_late", "Red, closed on time", "missed_by_source", "Late, never red", BLANK () )
+		dataType: string
+		summarizeBy: none
+
+	column inspection_request_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: inspection_request_id
+
+	column match_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: match_key
+
+	column inspector
+		dataType: string
+		summarizeBy: none
+		sourceColumn: inspector
+
+	column ward
+		dataType: string
+		summarizeBy: none
+		sourceColumn: ward
+
+	column call_datetime
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn:ss
+		summarizeBy: none
+		sourceColumn: call_datetime
+
+	column ap_number
+		dataType: string
+		summarizeBy: none
+		sourceColumn: ap_number
+
+	column address
+		dataType: string
+		summarizeBy: none
+		sourceColumn: address
+
+	column insp_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: insp_type
+
+	column work_group
+		dataType: string
+		summarizeBy: none
+		sourceColumn: work_group
+
+	column fulfilled_late
+		dataType: string
+		summarizeBy: none
+		sourceColumn: fulfilled_late
+
+	column is_red
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_red
+
+	column division
+		dataType: string
+		summarizeBy: none
+		sourceColumn: division
+
+	column source_email_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: source_email_id
+
+	column source_attachment_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: source_attachment_id
+
+	column source_filename
+		dataType: string
+		summarizeBy: none
+		sourceColumn: source_filename
+
+	column ingested_at
+		dataType: string
+		summarizeBy: none
+		sourceColumn: ingested_at
+
+	column source_row_number
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: source_row_number
+
+	column ingestion_batch_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: ingestion_batch_id
+
+	column first_seen_report_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: first_seen_report_date
+
+	column last_seen_report_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: last_seen_report_date
+
+	column seen_report_dates
+		dataType: string
+		summarizeBy: none
+		sourceColumn: seen_report_dates
+
+	column n_reports
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: n_reports
+
+	column first_note_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: first_note_date
+
+	column ever_red
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: ever_red
+
+	column dedupe_mark
+		dataType: string
+		summarizeBy: none
+		sourceColumn: dedupe_mark
+
+	column review_flag
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: review_flag
+
+	column review_reason
+		dataType: string
+		summarizeBy: none
+		sourceColumn: review_reason
+
+	column call_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: call_date
+
+	column sla_business_days
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: sla_business_days
+
+	column due_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: due_date
+
+	column as_of
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: as_of
+
+	column is_open
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_open
+
+	column last_seen_latest_possible
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: last_seen_latest_possible
+
+	column status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status
+
+	column is_late
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_late
+
+	column is_judged
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_judged
+
+	column business_days_late
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: business_days_late
+
+	column business_days_open
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: business_days_open
+
+	column font_mismatch
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: font_mismatch
+
+	column mismatch_reason
+		dataType: string
+		summarizeBy: none
+		sourceColumn: mismatch_reason
+
+	column dq_flags
+		dataType: string
+		summarizeBy: none
+		sourceColumn: dq_flags
+
+	column record_source
+		dataType: string
+		summarizeBy: none
+		sourceColumn: record_source
+
+	column export_batch_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: export_batch_id
+
+	column export_source_files
+		dataType: string
+		summarizeBy: none
+		sourceColumn: export_source_files
+
+	partition Requests = m
+		mode: import
+		source =
+				let
+				    // Find the tab by name (any capitalisation). Prefer a sheet over a table of the same name.
+				    TabName = (r) => Text.Lower(Text.Trim(Text.From(Record.FieldOrDefault(r, "Name",
+				        Record.FieldOrDefault(r, "name", Record.FieldOrDefault(r, "Item", "")))))),
+				    Matches = Table.SelectRows(SheetTabs, each TabName(_) = "requests_classified"),
+				    Ranked = Table.Sort(Table.AddColumn(Matches, "_rank", each
+				        if Text.From(Record.FieldOrDefault(_, "ItemKind", "Sheet")) = "Sheet" then 0 else 1), {"_rank"}),
+				    Tab = if Table.IsEmpty(Ranked) then error Error.Record("Tab not found",
+				            "The sheet has no tab named requests_classified. Check the SheetUrl parameter (Transform data > Edit parameters). "
+				            & "Tabs found: " & Text.Combine(List.Transform(Table.ToRecords(SheetTabs), each TabName(_)), ", "))
+				        else Ranked{0}[Data],
+				    Headers = if List.Contains(Table.ColumnNames(Tab), "inspection_request_id") then Tab
+				        else Table.PromoteHeaders(Tab, [PromoteAllScalars = true]),
+				    Selected = Table.SelectColumns(Headers, {"inspection_request_id", "match_key", "inspector", "ward", "call_datetime", "ap_number", "address", "insp_type", "work_group", "fulfilled_late", "is_red", "division", "source_email_id", "source_attachment_id", "source_filename", "ingested_at", "source_row_number", "ingestion_batch_id", "first_seen_report_date", "last_seen_report_date", "seen_report_dates", "n_reports", "first_note_date", "ever_red", "dedupe_mark", "review_flag", "review_reason", "call_date", "sla_business_days", "due_date", "as_of", "is_open", "last_seen_latest_possible", "status", "is_late", "is_judged", "business_days_late", "business_days_open", "font_mismatch", "mismatch_reason", "dq_flags", "record_source", "export_batch_id", "export_source_files"}, MissingField.UseNull),
+				    Blanks = Table.ReplaceValue(Selected, "", null, Replacer.ReplaceValue, {"call_datetime", "is_red", "source_row_number", "first_seen_report_date", "last_seen_report_date", "n_reports", "first_note_date", "ever_red", "review_flag", "call_date", "sla_business_days", "due_date", "as_of", "is_open", "last_seen_latest_possible", "is_late", "is_judged", "business_days_late", "business_days_open", "font_mismatch"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"inspection_request_id", type text}, {"match_key", type text}, {"inspector", type text}, {"ward", type text}, {"call_datetime", type datetime}, {"ap_number", type text}, {"address", type text}, {"insp_type", type text}, {"work_group", type text}, {"fulfilled_late", type text}, {"is_red", type logical}, {"division", type text}, {"source_email_id", type text}, {"source_attachment_id", type text}, {"source_filename", type text}, {"ingested_at", type text}, {"source_row_number", Int64.Type}, {"ingestion_batch_id", type text}, {"first_seen_report_date", type date}, {"last_seen_report_date", type date}, {"seen_report_dates", type text}, {"n_reports", Int64.Type}, {"first_note_date", type date}, {"ever_red", type logical}, {"dedupe_mark", type text}, {"review_flag", type logical}, {"review_reason", type text}, {"call_date", type date}, {"sla_business_days", Int64.Type}, {"due_date", type date}, {"as_of", type date}, {"is_open", type logical}, {"last_seen_latest_possible", type date}, {"status", type text}, {"is_late", type logical}, {"is_judged", type logical}, {"business_days_late", Int64.Type}, {"business_days_open", Int64.Type}, {"font_mismatch", type logical}, {"mismatch_reason", type text}, {"dq_flags", type text}, {"record_source", type text}, {"export_batch_id", type text}, {"export_source_files", type text}}, "en-US")
+				in
+				    Typed

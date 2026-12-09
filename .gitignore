@@ -168,3 +168,33 @@ $RECYCLE.BIN/
 
 # .nfs files are created when an open file is removed but is still being accessed
 .nfs*
+
+
+# ===== ISD pipeline =====
+# Credentials - NEVER commit these
+secrets/*
+!secrets/README.md
+credentials.json
+token.json
+*token_cache*.json
+service_account*.json
+alert_webhook.txt
+
+# Deployment files describe real accounts and folders: keep them local (the example is committed)
+deployments/*.yaml
+!deployments/example.yaml
+
+# Local data (mock inbox/Drive contain synthetic data, regenerated on demand)
+demo_data/
+pipeline_cron.log
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.streamlit/secrets.toml
+.DS_Store
+
+# Local reports (history import, red font): counts only, but kept off GitHub
+local_reports/

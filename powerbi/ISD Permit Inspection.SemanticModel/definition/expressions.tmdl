@@ -1,0 +1,10 @@
+/// The Google Sheet the pipeline publishes (sheets.enabled). Paste its URL here, or in Power BI:
+/// Transform data > Edit parameters.
+expression SheetUrl = "https://docs.google.com/spreadsheets/d/PASTE-YOUR-SHEET-ID/edit" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+/// All tabs of the sheet (not loaded; the tables below pick their tab from it).
+expression SheetTabs =
+		let
+		    Source = GoogleSheets.Contents(SheetUrl)
+		in
+		    Source

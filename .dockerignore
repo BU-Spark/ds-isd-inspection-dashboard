@@ -1,0 +1,13 @@
+# Never send secrets, local data or the demo into the image
+secrets/
+demo_data/
+.venv/
+.git/
+**/__pycache__/
+.pytest_cache/
+tests/
+demo/
+docs/
+powerbi/
+*.log
+.DS_Store

@@ -1,0 +1,122 @@
+// All requests, any status.
+Request count =
+COUNTROWS ( Requests )
+// format: #,0
+
+// Requests with a verdict: on_time, on_time_contacted, late, open_overdue.
+Judged =
+CALCULATE ( COUNTROWS ( Requests ), Requests[is_judged] = TRUE () )
+// format: #,0
+
+// On time, including on time (contacted).
+On time =
+CALCULATE ( COUNTROWS ( Requests ), Requests[status] IN { "on_time", "on_time_contacted" } )
+// format: #,0
+
+// On time / judged. Grey it out when Low n = 1.
+On-time % =
+DIVIDE ( [On time] + 0, [Judged] )
+// format: 0.0%
+
+// 1 when fewer than 10 requests are judged: don't rank on these.
+Low n =
+IF ( [Judged] < 10, 1, 0 )
+// format: 0
+
+// Late, closed or still open.
+Late =
+CALCULATE ( COUNTROWS ( Requests ), Requests[status] IN { "late", "open_overdue" } )
+// format: #,0
+
+// Still open on the latest report and past the due date.
+Open-overdue backlog =
+CALCULATE ( COUNTROWS ( Requests ), Requests[status] = "open_overdue" )
+// format: #,0
+
+// Typical lateness of the open-overdue backlog.
+Median business days late (backlog) =
+CALCULATE ( MEDIAN ( Requests[business_days_late] ), Requests[status] = "open_overdue" )
+// format: 0.0
+
+// Open and not yet due: not judged.
+Open, not due =
+CALCULATE ( COUNTROWS ( Requests ), Requests[status] = "open_not_due" )
+// format: #,0
+
+// Closed during missing reports past the due date: not judged.
+Unknown (report gap) =
+CALCULATE ( COUNTROWS ( Requests ), Requests[status] = "unknown_close" ) + 0
+// format: #,0
+
+// Red font in Power BI's report disagrees with the late rule.
+Font mismatches =
+CALCULATE ( COUNTROWS ( Requests ), Requests[font_mismatch] = TRUE () )
+// format: #,0
+
+// Requests the pipeline would not match automatically.
+Review queue =
+CALCULATE ( COUNTROWS ( Requests ), Requests[review_flag] = TRUE () ) + 0
+// format: #,0
+
+// Latest report date in the data.
+Data as of =
+MAX ( Requests[as_of] )
+// format: yyyy-mm-dd
+
+// Requests judged by the pipeline's late rule (the daily emailed reports).
+Requests from email reports =
+CALCULATE ( COUNTROWS ( Requests ), Requests[record_source] = "email_reports" )
+// format: #,0
+
+// Requests from the City's history sheets (before the emailed reports start).
+History requests =
+CALCULATE ( COUNTROWS ( Requests ), Requests[record_source] = "history_sheet" )
+// format: #,0
+
+// History requests with an ISD late flag (blank flags are excluded).
+History judged =
+CALCULATE ( COUNTROWS ( Requests ), Requests[status] IN { "hist_on_time", "hist_late" } )
+// format: #,0
+
+// History requests ISD did not mark late.
+History on time =
+CALCULATE ( COUNTROWS ( Requests ), Requests[status] = "hist_on_time" )
+// format: #,0
+
+// ISD's own red-font verdict on the history period. Not the same method as On-time %: show them as separate series, never add them together.
+History on-time % =
+DIVIDE ( [History on time] + 0, [History judged] )
+// format: 0.0%
+
+// On-time %, blank when fewer than 10 requests are judged. Use it to rank inspectors.
+On-time % (10+ judged) =
+IF ( [Judged] >= 10, [On-time %] )
+// format: 0.0%
+
+// Shows Low n when fewer than 10 requests are judged.
+Sample =
+IF ( [Judged] > 0 && [Judged] < 10, "Low n" )
+
+// Typical lateness of requests closed late.
+Median business days late (late) =
+CALCULATE ( MEDIAN ( Requests[business_days_late] ), Requests[status] = "late" )
+// format: 0.0
+
+// Judged requests never shown in red font / judged: what the red font alone would say.
+Red-font on-time % =
+DIVIDE ( CALCULATE ( COUNTROWS ( Requests ), Requests[is_judged] = TRUE (), Requests[ever_red] = FALSE () ) + 0, [Judged] )
+// format: 0.0%
+
+// How many percentage points the business-day rule moves the on-time rate.
+Rule vs red font (pts) =
+( [On-time %] - [Red-font on-time %] ) * 100
+// format: +0.0;-0.0;0.0
+
+// Emailed-report requests with at least one data-quality flag.
+Data-quality flags =
+CALCULATE ( COUNTROWS ( Requests ), LEN ( Requests[dq_flags] ) > 0, Requests[record_source] = "email_reports" )
+// format: #,0
+
+// Latest emailed report date, as text (for the Data as of card).
+Data as of label =
+FORMAT ( CALCULATE ( MAX ( Requests[as_of] ), Requests[record_source] = "email_reports" ), "mmm d, yyyy" )
