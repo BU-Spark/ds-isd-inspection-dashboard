@@ -14,6 +14,7 @@
   <a href="#how-to-use">How To Use</a> •
   <a href="#project-description">Project Description</a> •
   <a href="#data-locations">Data Locations</a> •
+  <a href="#handoff-notes">Handoff Notes</a> •
   <a href="#team">Team</a>
 </p>
 
@@ -110,6 +111,16 @@ The real report data is **not** stored in this repository. It contains contact n
   - Imported with `cli import-history`; the files themselves are kept outside the project
 * Synthetic data: [demo/generate_synthetic.py](demo/generate_synthetic.py)
   - Made-up reports for testing and demos; no real people or requests
+
+## Handoff Notes
+
+**Status:** the project is complete and has been handed off to ISD, which runs it on its own accounts. The repo holds the pipeline ([isd_pipeline/](isd_pipeline)), the Power BI report ([powerbi/](powerbi)), setup and operations guides ([docs/](docs)), a synthetic-data demo ([demo/](demo)) and 117 tests. The dashboard is not publicly hosted: it is published in ISD's Power BI workspace, so ask ISD for access.
+
+**Keeping it running:**
+- Add each year's City holidays to [isd_pipeline/config/holidays.csv](isd_pipeline/config/holidays.csv) before January 1, then run `python -m isd_pipeline.cli reclassify`. Without them, runs stop on January 1.
+- Publishing and scheduled refresh in Power BI need a Pro (or Premium Per User) license. Check the refresh history for the first week (see [docs/POWERBI_SETUP.md](docs/POWERBI_SETUP.md)).
+
+**Where to start:** run the synthetic demo under [How To Use](#how-to-use) (no accounts needed), then follow [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md). [docs/HANDOFF.md](docs/HANDOFF.md) covers the Power BI data and running your own copy; [docs/RUNBOOK.md](docs/RUNBOOK.md) covers day-to-day operations.
 
 ## Team
 
